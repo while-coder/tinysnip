@@ -1,0 +1,108 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tinysnip-release
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+      version: ${{ steps.release.outputs.version }}
+      notes: ${{ steps.release.outputs.notes }}
+      commit: ${{ steps.verify.outputs.commit }}
+      tag-exists: ${{ steps.verify.outputs.tag-exists }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - id: release
+        uses: while-coder/workflows/.github/actions/resolve-release-info@main
+        with:
+          tag-prefix: v
+          package-json: package.json
+          changelog: CHANGELOG.md
+      - name: Check the app version and tag
+        id: verify
+        env:
+          RELEASE_VERSION: ${{ steps.release.outputs.version }}
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          node -e 'const app = require("./packages/app/package.json"); if (app.version !== process.env.RELEASE_VERSION) throw new Error("packages/app/package.json version must match the release version")'
+          commit=$(git rev-parse HEAD)
+          if tag_commit=$(git rev-parse --verify --quiet "refs/tags/${RELEASE_TAG}^{commit}"); then
+            if [ "$tag_commit" != "$commit" ]; then
+              echo "::error::${RELEASE_TAG} points to another commit. Run the workflow on that tag."
+              exit 1
+            fi
+            echo 'tag-exists=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'tag-exists=false' >> "$GITHUB_OUTPUT"
+          fi
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+
+  prepare-release:
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Prepare the release draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.check.outputs.tag }}
+          RELEASE_NAME: TinySnip v${{ needs.check.outputs.version }}
+          RELEASE_NOTES: ${{ needs.check.outputs.notes }}
+          RELEASE_COMMIT: ${{ needs.check.outputs.commit }}
+          TAG_EXISTS: ${{ needs.check.outputs.tag-exists }}
+        run: |
+          if target=$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+              --json isDraft,targetCommitish --jq 'if .isDraft then .targetCommitish else "" end'); then
+            if [ -z "$target" ]; then
+              echo "::error::${RELEASE_TAG} is already published. Use a new version."
+              exit 1
+            fi
+            if [ "$TAG_EXISTS" != true ] && [ "$target" != "$RELEASE_COMMIT" ]; then
+              echo "::error::The ${RELEASE_TAG} draft points to another commit. Rerun its original workflow."
+              exit 1
+            fi
+          else
+            gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --target "$RELEASE_COMMIT" \
+              --draft --title "$RELEASE_NAME" --notes "$RELEASE_NOTES"
+          fi
+
+  release-desktop:
+    needs: [check, prepare-release]
+    permissions:
+      contents: write
+    uses: while-coder/workflows/.github/workflows/tauri-desktop-release.yml@main
+    with:
+      project-path: packages/app
+      cargo-lock-path: packages/app/src-tauri/Cargo.lock
+      cargo-target-path: packages/app/src-tauri/target
+      tag-name: ${{ needs.check.outputs.tag }}
+      release-name: TinySnip v${{ needs.check.outputs.version }}
+      release-body: ${{ needs.check.outputs.notes }}
+      release-draft: true
+    secrets: inherit
+
+  publish-release:
+    needs: [check, release-desktop]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.check.outputs.tag }}
+        run: gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --draft=false

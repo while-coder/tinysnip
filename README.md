@@ -31,11 +31,11 @@ pnpm build --bundles nsis
 在 Mac 上安装 Xcode 命令行工具后，从仓库根目录运行：
 
 ```sh
-pnpm --filter @tinysnip/app macos:setup-signing
+pnpm macos:generate-p12
 pnpm dev:app:mac
 ```
 
-第一条命令只需运行一次，会在登录钥匙串中设置 `tinysnip-dev`，并将证书备份到 `~/.config/tinysnip/signing/`。第二条命令会构建并打开签名的 `TinySnip.app`。首次截图时，在「系统设置 → 隐私与安全性 → 屏幕与系统音频录制」为 TinySnip 授权，然后退出并重新打开应用。后续开发继续用同一张证书签名，以便 macOS 识别重编译后的应用。
+第一条命令只需运行一次，会在登录钥匙串中设置 `tinysnip`，并将证书备份到 `~/.config/tinysnip/signing/tinysnip.p12`。第二条命令会构建并打开签名的 `TinySnip.app`。首次截图时，在「系统设置 → 隐私与安全性 → 屏幕与系统音频录制」为 TinySnip 授权，然后退出并重新打开应用。后续开发继续用同一张证书签名，以便 macOS 识别重编译后的应用。
 
 打包可用 `pnpm build:app:mac`，也可设置 `APPLE_SIGNING_IDENTITY` 使用钥匙串中已有的签名身份。
 
@@ -44,3 +44,9 @@ pnpm dev:app:mac
 用 VS Code 打开仓库根目录并按 F5。`Launch App · Windows` 会编译 Rust 并等待 Vite 在 `127.0.0.1:1437` 就绪，结束调试后可复用 Vite。需要释放端口时，在 VS Code 中终止 `ui:dev` 任务。
 
 `Launch App · macOS` 使用已签名的调试版 `.app`，需要先完成上面的首次签名设置。
+
+## GitHub 发布
+
+将根目录和 `packages/app` 中 `package.json` 的版本号保持一致，在 `CHANGELOG.md` 添加 `## 版本号` 小节。推送对应的 `v` 标签即可触发 `Release`，也可以在 Actions 中手动运行。工作流会构建 Windows x64 和 ARM64、macOS 通用包及 Linux x64 安装包，所有构建成功后公开 GitHub Release。
+
+macOS 默认使用临时签名。需要使用固定证书时，在仓库 Actions Secrets 中配置 `APPLE_CERTIFICATE`（`.p12` 文件的 Base64 内容）和 `APPLE_CERTIFICATE_PASSWORD`（导出密码）。

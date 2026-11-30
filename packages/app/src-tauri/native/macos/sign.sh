@@ -11,7 +11,7 @@ if [[ "$(uname -s)" != Darwin ]]; then
 fi
 
 app_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
-local_identity=tinysnip-dev
+local_identity=tinysnip
 identity="${APPLE_SIGNING_IDENTITY:-$local_identity}"
 signing_dir="${TINYSNIP_SIGNING_DIR:-$HOME/.config/tinysnip/signing}"
 p12="$signing_dir/$local_identity.p12"
@@ -26,7 +26,7 @@ find_identity() {
 
 check_identity() {
   if ! find_identity; then
-    echo "未找到 macOS 签名身份 $identity。请先运行 pnpm --filter @tinysnip/app macos:setup-signing。" >&2
+    echo "未找到 macOS 签名身份 $identity。请先运行 pnpm -w macos:generate-p12。" >&2
     return 1
   fi
 }
@@ -45,7 +45,7 @@ setup_identity() (
     return 1
   fi
   if [[ -z "${TINYSNIP_CERTIFICATE_PASSWORD:-}" ]]; then
-    read -r -s -p '设置 tinysnip-dev.p12 的备份密码：' TINYSNIP_CERTIFICATE_PASSWORD
+    read -r -s -p '设置 tinysnip.p12 的备份密码：' TINYSNIP_CERTIFICATE_PASSWORD
     echo
   fi
   : "${TINYSNIP_CERTIFICATE_PASSWORD:?证书备份密码不能为空}"
@@ -61,7 +61,7 @@ distinguished_name = subject
 x509_extensions = codesign
 
 [subject]
-CN = tinysnip-dev
+CN = tinysnip
 O = TinySnip local development
 
 [codesign]

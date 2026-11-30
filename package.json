@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "pnpm --filter @tinysnip/app run dev",
     "build": "pnpm --filter @tinysnip/app run build",
+    "macos:generate-p12": "pnpm --filter @tinysnip/app run macos:setup-signing",
     "dev:app:mac": "pnpm --filter @tinysnip/app run macos:dev",
     "build:app:mac": "pnpm --filter @tinysnip/app run macos:build",
     "sync:icons": "node packages/app/src-tauri/native/sync-icons.cjs --all",
