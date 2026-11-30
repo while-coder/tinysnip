@@ -1,5 +1,5 @@
 {
   "identifier": "settings",
   "windows": ["settings"],
-  "permissions": ["core:default"]
+  "permissions": ["core:default", "log:default", "updater:default", "process:allow-restart"]
 }

@@ -1,5 +1,7 @@
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
 
+mod autostart;
+mod logging;
 mod screenshot;
 
 use screenshot::CaptureState;
@@ -34,6 +36,7 @@ fn show_settings(app: &AppHandle) {
 }
 
 fn report_capture_error(app: &AppHandle, error: String) {
+    log::error!("截图失败：{error}");
     app.dialog()
         .message(error)
         .title("TinySnip 截图失败")
@@ -169,11 +172,12 @@ fn create_tray(app: &AppHandle) -> tauri::Result<()> {
 }
 
 fn main() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
             show_settings(app)
         }))
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
@@ -190,10 +194,14 @@ fn main() {
                     }
                 })
                 .build(),
-        )
+        );
+
+    tauri_updater_kit::attach_updater(builder)
         .manage(AppState::default())
         .manage(CaptureState::default())
         .setup(|app| {
+            logging::setup_logging(app.handle())?;
+            log::info!("TinySnip v{} 启动", app.package_info().version);
             #[cfg(target_os = "macos")]
             app.set_activation_policy(tauri::ActivationPolicy::Accessory);
             create_tray(app.handle())?;
@@ -210,6 +218,8 @@ fn main() {
             }
         })
         .invoke_handler(tauri::generate_handler![
+            autostart::autostart_is_enabled,
+            autostart::autostart_set_enabled,
             overlay_ready,
             capture_now,
             capture_finished,

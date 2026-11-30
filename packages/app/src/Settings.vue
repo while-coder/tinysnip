@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import { getVersion } from '@tauri-apps/api/app'
 import { invoke } from '@tauri-apps/api/core'
-import { Focus, Keyboard, ScanLine } from 'lucide-vue-next'
+import { UpdaterDialog, useTauriUpdater } from '@while-coder/tauri-updater-vue'
+import { Focus, Keyboard, Power, RefreshCw, ScanLine } from 'lucide-vue-next'
 import { computed, onMounted, ref } from 'vue'
 
 const DEFAULT_SHORTCUT = 'CommandOrControl+Shift+4'
@@ -13,6 +15,11 @@ const recording = ref(false)
 const pending = ref(true)
 const error = ref('')
 const status = ref('')
+const autostart = ref<boolean | null>(null)
+const autostartPending = ref(true)
+const autostartError = ref('')
+const version = ref('')
+const { checkForUpdate, updateStatus, updateStatusText } = useTauriUpdater({ locale: 'zh-CN' })
 const dirty = computed(() => (enabled.value ? shortcut.value : null) !== applied.value)
 const keys = computed(() => shortcut.value.split('+').map(key =>
   key === 'CommandOrControl' ? (isMac ? '⌘' : 'Ctrl') : key === 'Super' && isMac ? '⌘' : key,
@@ -37,7 +44,37 @@ async function applyShortcut(initial = false) {
   }
 }
 
-onMounted(async () => {
+async function loadAutostart() {
+  autostartPending.value = true
+  autostartError.value = ''
+  try {
+    autostart.value = await invoke<boolean>('autostart_is_enabled')
+  } catch (reason) {
+    autostartError.value = '无法读取开机启动状态。'
+    console.error(autostartError.value, reason)
+  } finally {
+    autostartPending.value = false
+  }
+}
+
+async function changeAutostart(event: Event) {
+  const input = event.currentTarget as HTMLInputElement
+  const next = input.checked
+  autostartPending.value = true
+  autostartError.value = ''
+  try {
+    await invoke('autostart_set_enabled', { enabled: next })
+    autostart.value = next
+  } catch (reason) {
+    input.checked = autostart.value === true
+    autostartError.value = '无法更改开机启动设置。'
+    console.error(autostartError.value, reason)
+  } finally {
+    autostartPending.value = false
+  }
+}
+
+onMounted(() => {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null')
     if (typeof saved?.enabled === 'boolean') enabled.value = saved.enabled
@@ -45,7 +82,11 @@ onMounted(async () => {
   } catch {
     // 本地设置无法读取时使用默认快捷键。
   }
-  await applyShortcut(true)
+  void applyShortcut(true)
+  void loadAutostart()
+  void getVersion()
+    .then(value => { version.value = value })
+    .catch(reason => console.warn('无法读取应用版本。', reason))
 })
 
 function recordKey(event: KeyboardEvent) {
@@ -118,6 +159,37 @@ async function capture() {
         </template>
       </button>
     </section>
+    <section aria-labelledby="autostart-heading">
+      <div class="row">
+        <div>
+          <h2 id="autostart-heading"><Power :size="17" aria-hidden="true" /> 开机启动</h2>
+          <p>登录系统后在托盘运行 TinySnip。</p>
+        </div>
+        <label class="switch">
+          <input type="checkbox" :checked="autostart === true" :disabled="autostartPending || autostart === null"
+            aria-labelledby="autostart-heading" @change="changeAutostart">
+          <span role="status">{{ autostartPending ? '处理中…' : autostart === null ? '未知' : autostart ? '开启' : '关闭' }}</span>
+        </label>
+      </div>
+      <p v-if="autostartError" class="error" role="alert">{{ autostartError }}</p>
+      <button v-if="autostartError && autostart === null" class="secondary retry" type="button" @click="loadAutostart">
+        重试
+      </button>
+    </section>
+    <section aria-labelledby="update-heading">
+      <div class="row">
+        <div class="update-copy">
+          <h2 id="update-heading"><RefreshCw :size="17" aria-hidden="true" /> 应用更新</h2>
+          <p v-if="version">当前版本 {{ version }}</p>
+          <p role="status" :class="{ error: updateStatus === 'error' }">{{ updateStatusText }}</p>
+        </div>
+        <button class="secondary update-action" type="button"
+          :disabled="updateStatus === 'checking' || updateStatus === 'downloading' || updateStatus === 'installed'"
+          @click="checkForUpdate()">
+          {{ updateStatus === 'checking' ? '检查中…' : '检查更新' }}
+        </button>
+      </div>
+    </section>
     <p v-if="error" class="feedback error" role="alert">{{ error }}</p>
     <p v-else class="feedback" role="status">{{ status }}</p>
     <footer>
@@ -127,6 +199,7 @@ async function capture() {
       </button>
     </footer>
   </main>
+  <UpdaterDialog />
 </template>
 
 <style>
@@ -143,6 +216,7 @@ header { display: flex; align-items: center; gap: 14px; margin-bottom: 22px; }
 .emblem { display: grid; place-items: center; width: 44px; height: 44px; color: white; background: #1e40af; border-radius: 12px; }
 h1 { margin: 0; font-size: 26px; }
 section { padding: 19px; background: #fff; border: 1px solid #c6d8f6; border-radius: 14px; }
+section + section { margin-top: 12px; }
 .row, footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 h2 { display: flex; align-items: center; gap: 7px; margin: 0; font-size: 16px; }
 p { margin: 6px 0 0; color: #465778; font-size: 14px; line-height: 1.5; }
@@ -157,6 +231,9 @@ kbd { border: 1px solid #c3d1e9; border-bottom-width: 2px; border-radius: 5px; p
 .change { font-weight: 600; margin-left: auto; }
 .feedback { min-height: 22px; margin: 10px 0; overflow-wrap: anywhere; }
 .error { color: #981f24; }
+.retry { margin-top: 8px; }
+.update-copy { min-width: 0; overflow-wrap: anywhere; }
+.update-action { flex-shrink: 0; }
 .secondary { background: white; color: #233d70; }
 .primary { color: white; background: #1e40af; border-color: #1e40af; }
 button:not(:disabled):hover { box-shadow: 0 0 0 1px #1e40af; }

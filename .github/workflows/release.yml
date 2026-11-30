@@ -93,6 +93,7 @@ jobs:
       release-name: TinySnip v${{ needs.check.outputs.version }}
       release-body: ${{ needs.check.outputs.notes }}
       release-draft: true
+      include-updater-json: true
     secrets: inherit
 
   publish-release:
@@ -105,4 +106,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ needs.check.outputs.tag }}
-        run: gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --draft=false
+        run: |
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern latest.json
+          jq -e --arg version "${RELEASE_TAG#v}" '
+            (.version | ltrimstr("v")) == $version and
+            (.platforms | all(
+              .signature | type == "string" and length > 0
+            )) and
+            (.platforms | has("windows-x86_64") and has("windows-aarch64") and
+              has("darwin-x86_64") and has("darwin-aarch64") and has("linux-x86_64"))
+          ' latest.json >/dev/null
+          gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --draft=false

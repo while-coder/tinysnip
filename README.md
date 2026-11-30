@@ -6,6 +6,8 @@
 - 双击选区复制，Enter 保存 PNG，Esc 取消。工具栏也支持识别选区内的二维码。
 - 框选后点击「识别文字」，可以预览并复制选区内的文字。识别在本机运行，首次使用也可断网。
 - 在托盘菜单的「设置」里修改或停用快捷键。关闭设置窗口后，截图热键继续可用。
+- 在「设置」里开启开机启动。登录后 TinySnip 会在托盘运行。
+- TinySnip 启动时会检查更新，也可以在「设置」里手动检查。发现新版本后可查看更新说明并确认安装。
 
 ## 开发
 
@@ -17,10 +19,12 @@
 pnpm install --frozen-lockfile
 pnpm check
 pnpm dev
-pnpm build --bundles nsis
+pnpm build --bundles nsis --config src-tauri/tauri.local.conf.json
 ```
 
-最后一条命令生成 Windows NSIS 安装包。本项目以 Windows 为验证目标，源码保留了原截图后端的 macOS 和 Linux 分支。
+最后一条命令生成本地测试用的 Windows NSIS 安装包。本项目以 Windows 为验证目标，源码保留了原截图后端的 macOS 和 Linux 分支。
+
+前端控制台和 Rust 日志写入同一个系统日志目录。Windows 路径为 `%LOCALAPPDATA%\com.whilecode.tinysnip\logs`。单文件达到 10 MB 时轮转，最多保留 3 份归档。
 
 离线 OCR 使用 [PaddleOCR.js](https://github.com/PaddlePaddle/PaddleOCR/tree/main/paddleocr-js) 和 [PP-OCRv6 Small](https://huggingface.co/collections/PaddlePaddle/pp-ocrv6)。官方模型归档和许可证位于 `packages/app/public/ocr`，开发和打包会从锁定版本的依赖复制 WASM 运行时。
 
@@ -48,5 +52,7 @@ pnpm dev:app:mac
 ## GitHub 发布
 
 将根目录和 `packages/app` 中 `package.json` 的版本号保持一致，在 `CHANGELOG.md` 添加 `## 版本号` 小节。推送对应的 `v` 标签即可触发 `Release`，也可以在 Actions 中手动运行。工作流会构建 Windows x64 和 ARM64、macOS 通用包及 Linux x64 安装包，所有构建成功后公开 GitHub Release。
+
+发布前在 GitHub Actions Secrets 中配置与 Tauri 配置中的公钥配对的 `TAURI_SIGNING_PRIVATE_KEY`。TinySnip 当前复用 Sbox 的更新签名公钥。私钥有密码时同时设置 `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`。发布流程会生成更新签名并验证随版本发布的 `latest.json`。Linux 应用内更新适用于 AppImage。
 
 macOS 默认使用临时签名。需要使用固定证书时，在仓库 Actions Secrets 中配置 `APPLE_CERTIFICATE`（`.p12` 文件的 Base64 内容）和 `APPLE_CERTIFICATE_PASSWORD`（导出密码）。

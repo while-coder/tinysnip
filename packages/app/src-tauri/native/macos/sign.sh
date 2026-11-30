@@ -87,12 +87,15 @@ OPENSSL_CONFIG
 signed_build() (
   check_identity >/dev/null
   cd "$app_dir"
+  if [[ -z "${TAURI_SIGNING_PRIVATE_KEY:-}" ]]; then
+    set -- --config src-tauri/tauri.local.conf.json "$@"
+  fi
   APPLE_SIGNING_IDENTITY="$identity" pnpm exec tauri build "$@"
 )
 
 debug_bundle() {
   CARGO_PROFILE_DEV_DEBUG=2 signed_build --debug --bundles app \
-    --config '{"bundle":{"macOS":{"entitlements":"native/macos/Debug.entitlements.plist"}}}'
+    --config '{"bundle":{"createUpdaterArtifacts":false,"macOS":{"entitlements":"native/macos/Debug.entitlements.plist"}}}'
 }
 
 case "${1:-}" in
