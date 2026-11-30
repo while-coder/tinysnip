@@ -1,0 +1,45 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "TinySnip",
+  "version": "../package.json",
+  "identifier": "com.while.tinysnip",
+  "build": {
+    "frontendDist": "../dist",
+    "devUrl": "http://127.0.0.1:1437",
+    "beforeDevCommand": "node src-tauri/native/sync-icons.cjs && pnpm web:dev",
+    "beforeBuildCommand": "node src-tauri/native/sync-icons.cjs && pnpm web:build"
+  },
+  "app": {
+    "macOSPrivateApi": true,
+    "windows": [
+      {
+        "label": "settings",
+        "title": "TinySnip 设置",
+        "width": 520,
+        "height": 440,
+        "minWidth": 390,
+        "minHeight": 380,
+        "visible": false
+      },
+      {
+        "label": "screenshot-overlay",
+        "title": "TinySnip 截图",
+        "visible": false,
+        "focus": false,
+        "transparent": true,
+        "decorations": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "resizable": false,
+        "shadow": false
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost; style-src 'self' 'unsafe-inline'; img-src 'self' asset: http://asset.localhost data:"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all"
+  }
+}

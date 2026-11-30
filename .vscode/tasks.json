@@ -1,0 +1,49 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "debug:app",
+      "type": "shell",
+      "command": "pnpm",
+      "args": ["run", "debug:app"],
+      "options": {
+        "cwd": "${workspaceFolder}",
+        "env": { "CARGO_PROFILE_DEV_DEBUG": "2" }
+      },
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": ["$rustc"],
+      "presentation": { "reveal": "silent", "panel": "dedicated" }
+    },
+    {
+      "label": "ui:dev",
+      "type": "shell",
+      "isBackground": true,
+      "command": "pnpm",
+      "args": ["run", "web:dev"],
+      "options": { "cwd": "${workspaceFolder}/packages/app" },
+      "problemMatcher": {
+        "base": "$tsc",
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "vite.*--strictPort",
+          "endsPattern": "Local:.*127\\.0\\.0\\.1:1437/"
+        }
+      },
+      "presentation": { "reveal": "silent", "panel": "dedicated" }
+    },
+    {
+      "label": "tauri:macos:debug-bundle",
+      "type": "shell",
+      "command": "pnpm",
+      "args": ["--filter", "@tinysnip/app", "run", "macos:debug-bundle"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": ["$rustc"],
+      "presentation": { "reveal": "always", "panel": "dedicated" }
+    },
+    {
+      "label": "tauri:before:dev",
+      "dependsOn": ["debug:app", "ui:dev"],
+      "dependsOrder": "sequence"
+    }
+  ]
+}

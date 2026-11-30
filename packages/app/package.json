@@ -1,0 +1,32 @@
+{
+  "name": "@tinysnip/app",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "macos:setup-signing": "bash src-tauri/native/macos/sign.sh --setup",
+    "macos:dev": "bash src-tauri/native/macos/sign.sh --dev",
+    "macos:build": "bash src-tauri/native/macos/sign.sh --build",
+    "macos:debug-bundle": "bash src-tauri/native/macos/sign.sh --debug-bundle",
+    "web:dev": "vite --host 127.0.0.1 --port 1437 --strictPort",
+    "web:build": "vite build",
+    "check": "vue-tsc --noEmit"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.11.0",
+    "@tauri-apps/plugin-clipboard-manager": "^2.3.2",
+    "@tauri-apps/plugin-dialog": "^2.7.1",
+    "jsqr": "^1.4.0",
+    "lucide-vue-next": "^1.0.0",
+    "vue": "^3.5.38"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.11.2",
+    "@vitejs/plugin-vue": "^6.0.7",
+    "typescript": "~5.9.3",
+    "vite": "^8.0.16",
+    "vue-tsc": "^3.2.0"
+  }
+}

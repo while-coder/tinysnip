@@ -1,0 +1,8 @@
+node_modules/
+/.pnpm-store/
+/.tmp/
+dist/
+packages/app/src-tauri/target/
+packages/app/src-tauri/gen/
+packages/app/src-tauri/native/*/icons/
+
