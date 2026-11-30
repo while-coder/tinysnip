@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "pnpm --filter @tinysnip/app run dev",
     "build": "pnpm --filter @tinysnip/app run build",
+    "release": "gh workflow run release.yml",
     "macos:generate-p12": "pnpm --filter @tinysnip/app run macos:setup-signing",
     "dev:app:mac": "pnpm --filter @tinysnip/app run macos:dev",
     "build:app:mac": "pnpm --filter @tinysnip/app run macos:build",
