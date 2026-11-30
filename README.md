@@ -4,6 +4,7 @@
 
 - 拖选区域，移动或调整选区，添加画笔、矩形或马赛克。
 - 双击选区复制，Enter 保存 PNG，Esc 取消。工具栏也支持识别选区内的二维码。
+- 框选后点击「识别文字」，可以预览并复制选区内的文字。识别在本机运行，首次使用也可断网。
 - 在托盘菜单的「设置」里修改或停用快捷键。关闭设置窗口后，截图热键继续可用。
 
 ## 开发
@@ -20,6 +21,8 @@ pnpm build --bundles nsis
 ```
 
 最后一条命令生成 Windows NSIS 安装包。本项目以 Windows 为验证目标，源码保留了原截图后端的 macOS 和 Linux 分支。
+
+离线 OCR 使用 [PaddleOCR.js](https://github.com/PaddlePaddle/PaddleOCR/tree/main/paddleocr-js) 和 [PP-OCRv6 Small](https://huggingface.co/collections/PaddlePaddle/pp-ocrv6)。官方模型归档和许可证位于 `packages/app/public/ocr`，开发和打包会从锁定版本的依赖复制 WASM 运行时。
 
 ## 图标与 macOS 截图权限
 

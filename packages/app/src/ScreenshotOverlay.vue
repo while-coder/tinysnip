@@ -6,7 +6,8 @@ import { message, save } from '@tauri-apps/plugin-dialog'
 import { ref, reactive, computed, onMounted, onUnmounted, nextTick } from 'vue'
 
 import jsQR from 'jsqr'
-import { Brush, Check, Download, ScanQrCode, Square, Undo2, X } from 'lucide-vue-next'
+import { Brush, Check, Download, ScanQrCode, ScanText, Square, Undo2, X } from 'lucide-vue-next'
+import { preloadOcr, recognizeText } from './ocr'
 import {
   cropSelectionPixels,
   getLatestCapture,
@@ -41,6 +42,10 @@ const hasSel = computed(() => sel.w > 3 && sel.h > 3)
 const settled = computed(() => phase.value === 'idle' && hasSel.value)
 const toolbarVisible = computed(() => hasSel.value && (phase.value === 'idle' || phase.value === 'marking'))
 const toast = ref('')
+const ocrBusy = ref(false)
+const ocrDialog = ref<HTMLDialogElement | null>(null)
+const ocrText = ref('')
+const ocrCopyStatus = ref('')
 
 type Tool = 'select' | 'rect' | 'mosaic' | 'brush'
 type MarkKind = 'rect' | 'mosaic' | 'brush'
@@ -266,6 +271,7 @@ onUnmounted(() => {
 })
 
 function onKey(e: KeyboardEvent) {
+  if (ocrDialog.value?.open) return
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && marks.value.length) {
     e.preventDefault()
     undoMark()
@@ -279,6 +285,7 @@ function clamp(v: number, lo: number, hi: number) { return Math.max(lo, Math.min
 function onBgMouseDown(e: MouseEvent) {
   if (e.button !== 0) return
   if (tool.value !== 'select') return
+  if (capture.value) preloadOcr()
   marks.value = []
   draftMark.value = null
   redrawMarks()
@@ -515,12 +522,56 @@ async function doDecode() {
   }
 }
 
+async function doOcr() {
+  const source = capture.value
+  const selection = selectionRect()
+  if (!source || !selection || ocrBusy.value || working || closing) return
+  clearTimeout(qrTimer)
+  toast.value = ''
+  ocrBusy.value = true
+  preloadOcr()
+  try {
+    const pixels = toClampedBytes(await cropSelectionPixels(selection))
+    const text = await recognizeText(new ImageData(pixels, selection.width, selection.height))
+    const current = selectionRect()
+    if (capture.value !== source || closing || working || !current || phase.value !== 'idle' ||
+        current.x !== selection.x || current.y !== selection.y ||
+        current.width !== selection.width || current.height !== selection.height) return
+    if (!text) {
+      toast.value = '所选区域未识别到文字'
+      return
+    }
+    ocrText.value = text
+    ocrCopyStatus.value = ''
+    ocrBusy.value = false
+    await nextTick()
+    if (capture.value === source && !closing) ocrDialog.value?.showModal()
+  } catch (error) {
+    if (capture.value === source && !closing) {
+      console.error('文字识别失败', error)
+      toast.value = '文字识别失败，请重试'
+    }
+  } finally {
+    ocrBusy.value = false
+  }
+}
+
+async function copyOcrText() {
+  try {
+    await writeText(ocrText.value)
+    ocrCopyStatus.value = '已复制到剪贴板'
+  } catch {
+    ocrCopyStatus.value = '复制失败，请重试'
+  }
+}
+
 async function close() {
   if (closing) return
   closing = true
   clearTimeout(qrTimer)
   try {
     await hideOverlay()
+    ocrDialog.value?.close()
     capture.value = null
     resetSel()
     await finishScreenshot()
@@ -543,8 +594,7 @@ const toolbarStyle = computed(() => {
   const toolbarHeight = tool.value === 'select' ? 38 : 78
   const below = sel.y + sel.h + toolbarHeight + 8 < window.innerHeight
   const top = below ? sel.y + sel.h + 8 : Math.max(8, sel.y - toolbarHeight - 8)
-  const desiredWidth = tool.value === 'mosaic' ? 270 : 320
-  const toolbarWidth = Math.min(desiredWidth, window.innerWidth - 16)
+  const toolbarWidth = Math.min(320, window.innerWidth - 16)
   const left = clamp(sel.x + sel.w - toolbarWidth, 8, Math.max(8, window.innerWidth - toolbarWidth - 8))
   return { top: `${top}px`, left: `${left}px` }
 })
@@ -675,6 +725,7 @@ function mosaicSampleCells(block: number) {
         </button>
         <span class="separator" />
         <button class="tb icon-tool" title="识别选区中的二维码" aria-label="识别二维码" @click="doDecode"><ScanQrCode :size="18" /></button>
+        <button class="tb icon-tool" type="button" title="识别选区中的文字" aria-label="识别文字" :disabled="ocrBusy" @click="doOcr"><ScanText :size="18" /></button>
         <button class="tb icon-tool" :disabled="!marks.length" title="撤销标记（Ctrl+Z）" aria-label="撤销标记" @click="undoMark"><Undo2 :size="18" /></button>
         <span class="separator" />
         <button class="tb icon-tool primary" title="保存为 PNG（Enter）" aria-label="保存" @click="doSave"><Download :size="18" /></button>
@@ -738,7 +789,16 @@ function mosaicSampleCells(block: number) {
     </div>
 
     <div v-if="capture && !hasSel" class="hint">拖拽选择区域 · 选区可拖动/缩放 · 双击复制 · Esc 取消</div>
-    <div v-if="capture && toast" class="toast" @mousedown.stop>{{ toast }}</div>
+    <div v-if="capture && (ocrBusy || toast)" class="toast" role="status" @mousedown.stop>{{ ocrBusy ? '正在识别文字…' : toast }}</div>
+    <dialog ref="ocrDialog" class="ocr-dialog" aria-labelledby="ocr-title" @mousedown.stop @mouseup.stop>
+      <h2 id="ocr-title">识别结果</h2>
+      <textarea :value="ocrText" aria-label="识别出的文字" readonly />
+      <div class="ocr-actions">
+        <span role="status">{{ ocrCopyStatus }}</span>
+        <form method="dialog"><button class="tb">返回</button></form>
+        <button class="tb primary" type="button" autofocus @click="copyOcrText">复制文字</button>
+      </div>
+    </dialog>
   </div>
 </template>
 
@@ -860,4 +920,19 @@ function mosaicSampleCells(block: number) {
   max-width: 80vw; background: rgba(0, 0, 0, 0.85); color: #fff;
   padding: 8px 16px; border-radius: 6px; font-size: 13px; word-break: break-all;
 }
+.ocr-dialog {
+  box-sizing: border-box; width: min(520px, calc(100vw - 32px)); max-height: calc(100vh - 32px);
+  border: 1px solid #666; border-radius: 8px; padding: 16px;
+  background: #222; color: #eee; cursor: default;
+}
+.ocr-dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
+.ocr-dialog h2 { margin: 0 0 12px; font-size: 16px; }
+.ocr-dialog textarea {
+  box-sizing: border-box; display: block; width: 100%; height: min(240px, 50vh); resize: vertical;
+  padding: 8px; border: 1px solid #767676; border-radius: 4px; background: #141414; color: #eee;
+  font: inherit; line-height: 1.5; user-select: text;
+}
+.ocr-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+.ocr-actions span { flex: 1; font-size: 13px; }
+.ocr-dialog :focus-visible, .toolbar :focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; }
 </style>

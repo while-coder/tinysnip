@@ -10,16 +10,18 @@
     "macos:dev": "bash src-tauri/native/macos/sign.sh --dev",
     "macos:build": "bash src-tauri/native/macos/sign.sh --build",
     "macos:debug-bundle": "bash src-tauri/native/macos/sign.sh --debug-bundle",
-    "web:dev": "vite --host 127.0.0.1 --port 1437 --strictPort",
-    "web:build": "vite build",
+    "web:dev": "node scripts/prepare-ocr.mjs && vite --host 127.0.0.1 --port 1437 --strictPort",
+    "web:build": "node scripts/prepare-ocr.mjs && vite build",
     "check": "vue-tsc --noEmit"
   },
   "dependencies": {
+    "@paddleocr/paddleocr-js": "0.4.2",
     "@tauri-apps/api": "^2.11.0",
     "@tauri-apps/plugin-clipboard-manager": "^2.3.2",
     "@tauri-apps/plugin-dialog": "^2.7.1",
     "jsqr": "^1.4.0",
     "lucide-vue-next": "^1.0.0",
+    "onnxruntime-web": "1.24.3",
     "vue": "^3.5.38"
   },
   "devDependencies": {
