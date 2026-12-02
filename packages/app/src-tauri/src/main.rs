@@ -83,11 +83,6 @@ fn overlay_ready(app: AppHandle) {
 }
 
 #[tauri::command]
-fn capture_now(app: AppHandle) -> Result<(), String> {
-    start_capture(&app)
-}
-
-#[tauri::command]
 fn capture_finished(app: AppHandle) -> Result<(), String> {
     finish_capture(&app)
 }
@@ -123,22 +118,16 @@ async fn set_capture_shortcut(app: AppHandle, shortcut: Option<String>) -> Resul
 }
 
 fn create_tray(app: &AppHandle) -> tauri::Result<()> {
-    let capture = MenuItem::with_id(app, "capture", "开始截图", true, None::<&str>)?;
     let settings = MenuItem::with_id(app, "settings", "设置", true, None::<&str>)?;
     let separator = PredefinedMenuItem::separator(app)?;
     let quit = MenuItem::with_id(app, "quit", "退出 TinySnip", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&capture, &settings, &separator, &quit])?;
+    let menu = Menu::with_items(app, &[&settings, &separator, &quit])?;
 
     let mut tray = TrayIconBuilder::new()
         .tooltip("TinySnip 截图")
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id.as_ref() {
-            "capture" => {
-                if let Err(error) = start_capture(app) {
-                    report_capture_error(app, error);
-                }
-            }
             "settings" => show_settings(app),
             "quit" => app.exit(0),
             _ => {}
@@ -221,7 +210,6 @@ fn main() {
             autostart::autostart_is_enabled,
             autostart::autostart_set_enabled,
             overlay_ready,
-            capture_now,
             capture_finished,
             set_capture_shortcut,
             screenshot::screenshot_overlay_prepare,

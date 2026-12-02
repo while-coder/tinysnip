@@ -2,7 +2,7 @@
 import { getVersion } from '@tauri-apps/api/app'
 import { invoke } from '@tauri-apps/api/core'
 import { UpdaterDialog, useTauriUpdater } from '@while-coder/tauri-updater-vue'
-import { Focus, Keyboard, Power, RefreshCw, ScanLine } from 'lucide-vue-next'
+import { Keyboard, Power, RefreshCw, ScanLine } from 'lucide-vue-next'
 import { computed, onMounted, ref } from 'vue'
 
 const DEFAULT_SHORTCUT = 'CommandOrControl+Shift+4'
@@ -122,15 +122,6 @@ function toggleRecording() {
   error.value = ''
   status.value = ''
 }
-
-async function capture() {
-  error.value = ''
-  try {
-    await invoke('capture_now')
-  } catch (reason) {
-    error.value = String(reason)
-  }
-}
 </script>
 
 <template>
@@ -193,7 +184,6 @@ async function capture() {
     <p v-if="error" class="feedback error" role="alert">{{ error }}</p>
     <p v-else class="feedback" role="status">{{ status }}</p>
     <footer>
-      <button class="secondary" type="button" @click="capture"><Focus :size="16" aria-hidden="true" /> 开始截图</button>
       <button class="primary" type="button" :disabled="pending || recording || !dirty" @click="applyShortcut()">
         保存设置
       </button>
@@ -217,7 +207,8 @@ header { display: flex; align-items: center; gap: 14px; margin-bottom: 22px; }
 h1 { margin: 0; font-size: 26px; }
 section { padding: 19px; background: #fff; border: 1px solid #c6d8f6; border-radius: 14px; }
 section + section { margin-top: 12px; }
-.row, footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+footer { display: flex; justify-content: flex-end; }
 h2 { display: flex; align-items: center; gap: 7px; margin: 0; font-size: 16px; }
 p { margin: 6px 0 0; color: #465778; font-size: 14px; line-height: 1.5; }
 .switch { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; white-space: nowrap; cursor: pointer; font-size: 14px; }
